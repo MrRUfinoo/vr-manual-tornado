@@ -17,8 +17,6 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,12 +50,12 @@ private fun VRManualApp(context:Context){
  var history by remember{mutableStateOf(prefs.getString("history","")?:"")}
  val checked=remember{mutableStateMapOf<Int,Boolean>()}
  MaterialTheme(colorScheme=darkColorScheme(primary=Accent,secondary=Green,background=Bg,surface=Panel,onPrimary=Color.Black)){
-  Scaffold(containerColor=Bg,bottomBar={NavigationBar(containerColor=Panel){
-   Nav("home","Início",Icons.Default.Home,page){page="home";selected=null}
-   Nav("search","Buscar",Icons.Default.Search,page){page="search";selected=null}
-   Nav("maintenance","Manutenção",Icons.Default.Build,page){page="maintenance";selected=null}
-   Nav("history","Histórico",Icons.Default.History,page){page="history";selected=null}
-  }}){pad->Box(Modifier.fillMaxSize().padding(pad)){
+  Scaffold(containerColor=Bg,bottomBar={Surface(color=Panel){Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=4.dp,vertical=6.dp),horizontalArrangement=Arrangement.SpaceEvenly){
+   Nav("home","Início",Icons.Default.Home,page,Modifier.weight(1f)){page="home";selected=null}
+   Nav("search","Buscar",Icons.Default.Search,page,Modifier.weight(1f)){page="search";selected=null}
+   Nav("maintenance","Manutenção",Icons.Default.Build,page,Modifier.weight(1f)){page="maintenance";selected=null}
+   Nav("history","Histórico",Icons.Default.History,page,Modifier.weight(1f)){page="history";selected=null}
+  }}}){pad->Box(Modifier.fillMaxSize().padding(pad)){
    when{
     selected!=null->Detail(selected!!,profile){selected=null}
     page=="home"->Home(profile,{profile=it;prefs.edit().putString("profile",it).apply()},{selected=it},{page=it})
@@ -74,8 +72,12 @@ private fun VRManualApp(context:Context){
  }
 }
 @Composable
-private fun Nav(id:String,label:String,icon:androidx.compose.ui.graphics.vector.ImageVector,current:String,click:()->Unit){
- NavigationBarItem(selected=current==id,onClick=click,icon={Icon(icon,contentDescription=label)},label={Text(label,fontSize=10.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=Accent,selectedTextColor=Accent,unselectedIconColor=Muted,unselectedTextColor=Muted))
+private fun Nav(id:String,label:String,icon:androidx.compose.ui.graphics.vector.ImageVector,current:String,modifier:Modifier=Modifier,click:()->Unit){
+ val active=current==id
+ Column(modifier.clickable(onClick=click).padding(vertical=5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)){
+  Icon(icon,contentDescription=label,tint=if(active)Accent else Muted,modifier=Modifier.size(22.dp))
+  Text(label,color=if(active)Accent else Muted,fontSize=9.sp,fontWeight=if(active)FontWeight.Bold else FontWeight.Normal,maxLines=1)
+ }
 }
 @Composable
 private fun Home(profile:String,onProfile:(String)->Unit,onOpen:(ManualModule)->Unit,onPage:(String)->Unit){
