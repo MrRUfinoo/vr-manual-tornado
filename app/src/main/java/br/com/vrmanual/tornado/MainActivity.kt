@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
@@ -55,12 +56,14 @@ private fun VRManualApp(context:Context){
    Nav("search","Buscar",Icons.Default.Search,page,Modifier.weight(1f)){page="search";selected=null}
    Nav("maintenance","Manutenção",Icons.Default.Build,page,Modifier.weight(1f)){page="maintenance";selected=null}
    Nav("history","Histórico",Icons.Default.History,page,Modifier.weight(1f)){page="history";selected=null}
+   Nav("documents","PDFs",Icons.Default.Description,page,Modifier.weight(1f)){page="documents";selected=null}
   }}}){pad->Box(Modifier.fillMaxSize().padding(pad)){
    when{
     selected!=null->Detail(selected!!,profile){selected=null}
     page=="home"->Home(profile,{profile=it;prefs.edit().putString("profile",it).apply()},{selected=it},{page=it})
     page=="search"->Search(query,{query=it},profile){selected=it}
     page=="maintenance"->Maintenance(checked)
+    page=="documents"->PdfLibraryScreen()
     else->History(note,{note=it},km,{km=it},history){
      val stamp=SimpleDateFormat("dd/MM/yyyy HH:mm",Locale("pt","BR")).format(Date())
      val kmText=if(km.isBlank())"KM não informado" else km+" km"
