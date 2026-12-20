@@ -30,11 +30,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val Bg=Color(0xFF0D1115)
-private val Panel=Color(0xFF171F26)
-private val Accent=Color(0xFFE0A12B)
-private val Muted=Color(0xFF9AA8B3)
-private val Green=Color(0xFF67C69A)
+private val Bg=Color(0xFF090A0C)
+private val Panel=Color(0xFF191A1D)
+private val Accent=Color(0xFFE50914)
+private val Muted=Color(0xFFB8B8BC)
+private val Green=Color(0xFFFFFFFF)
 
 class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{VRManualApp(applicationContext)}}
@@ -116,7 +116,7 @@ private fun Home(profile:String,onProfile:(String)->Unit,onOpen:(ManualModule)->
 @Composable
 private fun Profile(label:String,active:Boolean,click:()->Unit){
  Surface(onClick=click,color=if(active)Accent else Color(0xFF202B34),shape=RoundedCornerShape(9.dp)){
-  Text(label,color=if(active)Color.Black else Color.White,modifier=Modifier.padding(10.dp),fontSize=10.sp,fontWeight=FontWeight.Bold)
+  Text(label,color=if(active)Color.White else Color.White,modifier=Modifier.padding(10.dp),fontSize=10.sp,fontWeight=FontWeight.Bold)
  }
 }
 @Composable
@@ -219,7 +219,7 @@ private fun History(note:String,onNote:(String)->Unit,km:String,onKm:(String)->U
   Text("Os registros ficam armazenados neste aparelho.",color=Muted,fontSize=12.sp)
   OutlinedTextField(km,onKm,Modifier.fillMaxWidth(),label={Text("Quilometragem (opcional)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
   OutlinedTextField(note,onNote,Modifier.fillMaxWidth(),minLines=3,label={Text("Serviço, peça, observações...")})
-  Button(onClick=save,enabled=note.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Accent,contentColor=Color.Black)){Text("SALVAR REGISTRO",fontWeight=FontWeight.Bold)}
+  Button(onClick=save,enabled=note.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Accent,contentColor=Color.White)){Text("SALVAR REGISTRO",fontWeight=FontWeight.Bold)}
   Spacer(Modifier.height(15.dp))
   Text("REGISTROS SALVOS",color=Accent,fontSize=11.sp,fontWeight=FontWeight.Bold)
   if(history.isBlank())Text("Ainda não há manutenções registradas.",color=Muted,fontSize=12.sp)
