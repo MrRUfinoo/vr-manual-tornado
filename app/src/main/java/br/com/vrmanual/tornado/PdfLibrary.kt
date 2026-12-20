@@ -54,7 +54,7 @@ fun PdfLibraryScreen() {
 
     LaunchedEffect(Unit) {
         try {
-            withContext(Dispatchers.IO) {
+            val bundledCount = withContext(Dispatchers.IO) {
                 val bundled = context.assets.list("manuals").orEmpty()
                     .filter { it.lowercase().endsWith(".pdf") }
                 bundled.forEach { name ->
@@ -65,9 +65,10 @@ fun PdfLibraryScreen() {
                         }
                     }
                 }
+                bundled.size
             }
             refreshDocuments()
-            error = if (documents.isEmpty()) {
+            error = if (bundledCount == 0 && directory.listFiles()?.none { it.isFile && it.extension.equals("pdf", true) } != false) {
                 "Os manuais incorporados não foram encontrados nesta versão."
             } else null
         } catch (e: Exception) {
