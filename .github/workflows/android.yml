@@ -38,17 +38,23 @@ jobs:
         run: |
           python -m pip install --quiet gdown
           mkdir -p /tmp/xr250-source app/src/main/assets/manuals
-          gdown --folder "https://drive.google.com/drive/folders/1IznSTLSs-2kSKLqcvNdyd10o_KMzJgvW" -O /tmp/xr250-source --remaining-ok
+          gdown --folder "https://drive.google.com/drive/folders/1IznSTLSs-2kSKLqcvNdyd10o_KMzJgvW" -O /tmp/xr250-source
           ZIP_FILE="$(find /tmp/xr250-source -type f -iname '*.zip' -print -quit)"
           if [ -n "$ZIP_FILE" ]; then
+            echo "Pacote encontrado: $ZIP_FILE"
             unzip -oj "$ZIP_FILE" '*.PDF' '*.pdf' -d app/src/main/assets/manuals
           else
+            echo "ZIP não encontrado; procurando PDFs individuais na pasta."
             find /tmp/xr250-source -type f -iname '*.pdf' -exec cp {} app/src/main/assets/manuals/ \;
           fi
           PDF_COUNT="$(find app/src/main/assets/manuals -maxdepth 1 -type f -iname '*.pdf' | wc -l)"
           echo "PDFs incorporados: $PDF_COUNT"
-          test "$PDF_COUNT" -ge 20
+          if [ "$PDF_COUNT" -lt 25 ]; then
+            echo "::error::Esperados 25 PDFs do manual XR250, encontrados $PDF_COUNT."
+            exit 1
+          fi
           du -sh app/src/main/assets/manuals
+          find app/src/main/assets/manuals -maxdepth 1 -type f -iname '*.pdf' -printf '%f %s bytes\n' | sort
 
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
