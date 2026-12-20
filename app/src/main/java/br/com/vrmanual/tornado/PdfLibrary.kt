@@ -3,10 +3,7 @@ package br.com.vrmanual.tornado
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import android.graphics.pdf.PdfRenderer
-import android.net.Uri
 import android.os.ParcelFileDescriptor
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -19,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,8 +29,6 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
-import java.util.zip.ZipInputStream
 
 private val PdfBg = Color(0xFF0D1115)
 private val PdfPanel = Color(0xFF171F26)
@@ -56,69 +50,30 @@ fun PdfLibraryScreen() {
         documents = directory.listFiles()?.filter { it.isFile && it.extension.equals("pdf", true) }?.sortedBy { it.name.lowercase() } ?: emptyList()
     }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) {
-            try {
-                val displayName = runCatching {
-                    context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                        if (c.moveToFirst()) c.getString(0) else null
-                    }
-                }.getOrNull()?.takeIf { it.isNotBlank() } ?: ("manual-" + System.currentTimeMillis() + ".pdf")
-                val safeName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_").let { if (it.endsWith(".pdf", true)) it else it + ".pdf" }
-                var target = File(directory, safeName)
-                if (target.exists()) target = File(directory, System.currentTimeMillis().toString() + "-" + safeName)
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    FileOutputStream(target).use { output -> input.copyTo(output) }
-                } ?: throw IllegalStateException("Não foi possível ler o PDF selecionado.")
-                refreshDocuments()
-                error = null
-            } catch (e: Exception) {
-                error = "Falha ao importar PDF: " + (e.localizedMessage ?: "arquivo inválido")
-            }
-        }
-    }
+    var loadingBundled by remember { mutableStateOf(true) }
 
-    val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) {
-            try {
-                var imported = 0
-                var totalBytes = 0L
-                context.contentResolver.openInputStream(uri)?.use { raw ->
-                    ZipInputStream(raw).use { zip ->
-                        var entry = zip.nextEntry
-                        val buffer = ByteArray(16 * 1024)
-                        while (entry != null) {
-                            if (!entry.isDirectory && entry.name.lowercase().endsWith(".pdf")) {
-                                val baseName = entry.name.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_")
-                                if (baseName.isNotBlank()) {
-                                    var target = File(directory, baseName)
-                                    if (target.exists()) target = File(directory, System.currentTimeMillis().toString() + "-" + baseName)
-                                    var copied = 0L
-                                    FileOutputStream(target).use { output ->
-                                        var count = zip.read(buffer)
-                                        while (count > 0) {
-                                            copied += count
-                                            totalBytes += count
-                                            if (totalBytes > 100L * 1024L * 1024L) throw IllegalStateException("O pacote ultrapassa o limite de 100 MB extraídos.")
-                                            output.write(buffer, 0, count)
-                                            count = zip.read(buffer)
-                                        }
-                                    }
-                                    if (copied > 0L) imported++ else target.delete()
-                                }
-                            }
-                            zip.closeEntry()
-                            entry = zip.nextEntry
+    LaunchedEffect(Unit) {
+        try {
+            withContext(Dispatchers.IO) {
+                val bundled = context.assets.list("manuals").orEmpty()
+                    .filter { it.lowercase().endsWith(".pdf") }
+                bundled.forEach { name ->
+                    val target = File(directory, name)
+                    if (!target.exists() || target.length() == 0L) {
+                        context.assets.open("manuals/$name").use { input ->
+                            target.outputStream().use { output -> input.copyTo(output) }
                         }
                     }
-                } ?: throw IllegalStateException("Não foi possível ler o ZIP selecionado.")
-                if (imported == 0) throw IllegalStateException("Nenhum PDF foi encontrado dentro do ZIP.")
-                refreshDocuments()
-                error = "${imported} PDF(s) importado(s) do pacote ZIP."
-            } catch (e: Exception) {
-                error = "Falha ao importar ZIP: " + (e.localizedMessage ?: "arquivo inválido")
-                refreshDocuments()
+                }
             }
+            refreshDocuments()
+            error = if (documents.isEmpty()) {
+                "Os manuais incorporados não foram encontrados nesta versão."
+            } else null
+        } catch (e: Exception) {
+            error = "Falha ao preparar a biblioteca offline: " + (e.localizedMessage ?: "erro desconhecido")
+        } finally {
+            loadingBundled = false
         }
     }
 
@@ -160,26 +115,26 @@ fun PdfLibraryScreen() {
         if (opened == null) {
             Text("BIBLIOTECA TÉCNICA", color = PdfAccent, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
             Text("Manuais e documentos", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
-            Text("Importe o pacote XR250.ZIP inteiro ou PDFs individuais. Os capítulos ficam salvos no aparelho e podem ser consultados sem internet, com diagramas e imagens originais.", color = PdfMuted, fontSize = 12.sp, lineHeight = 18.sp)
+            Text("Os manuais Honda já vêm dentro do aplicativo. A biblioteca é preparada automaticamente no primeiro uso e funciona sem internet, com imagens e diagramas originais.", color = PdfMuted, fontSize = 12.sp, lineHeight = 18.sp)
             Spacer(Modifier.height(14.dp))
-            Button(onClick = { zipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PdfAccent, contentColor = Color.Black)) {
-                Icon(Icons.Default.FolderOpen, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("IMPORTAR PACOTE XR250.ZIP", fontWeight = FontWeight.Bold)
-            }
-            OutlinedButton(onClick = { picker.launch(arrayOf("application/pdf")) }, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.Description, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Importar PDF individual")
+            Card(colors = CardDefaults.cardColors(containerColor = PdfPanel), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Description, contentDescription = null, tint = PdfAccent)
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text("MANUAIS INCLUÍDOS NO APK", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Instalação automática • consulta 100% offline", color = PdfMuted, fontSize = 10.sp)
+                    }
+                }
             }
             error?.let { Text(it, color = if (it.contains("importado(s)")) PdfAccent else Color(0xFFFF8A80), fontSize = 12.sp) }
             Spacer(Modifier.height(12.dp))
-            Text(documents.size.toString() + " documento(s) armazenado(s)", color = PdfAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(if (loadingBundled) "Preparando manuais..." else documents.size.toString() + " documento(s) disponíveis", color = PdfAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             if (documents.isEmpty()) {
                 Card(colors = CardDefaults.cardColors(containerColor = PdfPanel)) {
                     Column(Modifier.padding(16.dp)) {
-                        Text("Sua biblioteca está vazia.", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("Toque em “Importar PDF” e selecione os arquivos do manual Honda. O conteúdo visual original — fotos, desenhos explodidos, diagramas e tabelas — será preservado página por página.", color = PdfMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                        Text(if (loadingBundled) "Carregando a biblioteca..." else "Os PDFs não foram incluídos nesta compilação.", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("A versão completa precisa conter os manuais no pacote de instalação.", color = PdfMuted, fontSize = 12.sp, lineHeight = 18.sp)
                     }
                 }
             } else {
