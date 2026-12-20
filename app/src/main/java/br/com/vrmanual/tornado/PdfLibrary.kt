@@ -170,7 +170,7 @@ fun PdfLibraryScreen() {
                 Column(Modifier.fillMaxSize().background(Color(0xFF252B30), RoundedCornerShape(8.dp)).padding(4.dp).verticalScroll(rememberScrollState())) {
                     Image(bitmap.asImageBitmap(), contentDescription = "Página " + (pageIndex + 1) + " do manual", modifier = Modifier.fillMaxWidth())
                 }
-            } ?: if (error == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = PdfAccent) }
+            } ?: run { if (error == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = PdfAccent) } }
         }
     }
 }
