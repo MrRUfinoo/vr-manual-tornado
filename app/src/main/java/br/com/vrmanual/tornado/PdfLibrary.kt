@@ -34,6 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.util.zip.ZipInputStream
 
 private val PdfBg = Color(0xFF0D1115)
 private val PdfPanel = Color(0xFF171F26)
@@ -51,6 +52,10 @@ fun PdfLibraryScreen() {
     var rendered by remember { mutableStateOf<Bitmap?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    fun refreshDocuments() {
+        documents = directory.listFiles()?.filter { it.isFile && it.extension.equals("pdf", true) }?.sortedBy { it.name.lowercase() } ?: emptyList()
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             try {
@@ -65,10 +70,54 @@ fun PdfLibraryScreen() {
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     FileOutputStream(target).use { output -> input.copyTo(output) }
                 } ?: throw IllegalStateException("Não foi possível ler o PDF selecionado.")
-                documents = directory.listFiles()?.filter { it.isFile && it.extension.equals("pdf", true) }?.sortedBy { it.name.lowercase() } ?: emptyList()
+                refreshDocuments()
                 error = null
             } catch (e: Exception) {
                 error = "Falha ao importar PDF: " + (e.localizedMessage ?: "arquivo inválido")
+            }
+        }
+    }
+
+    val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                var imported = 0
+                var totalBytes = 0L
+                context.contentResolver.openInputStream(uri)?.use { raw ->
+                    ZipInputStream(raw).use { zip ->
+                        var entry = zip.nextEntry
+                        val buffer = ByteArray(16 * 1024)
+                        while (entry != null) {
+                            if (!entry.isDirectory && entry.name.lowercase().endsWith(".pdf")) {
+                                val baseName = entry.name.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_")
+                                if (baseName.isNotBlank()) {
+                                    var target = File(directory, baseName)
+                                    if (target.exists()) target = File(directory, System.currentTimeMillis().toString() + "-" + baseName)
+                                    var copied = 0L
+                                    FileOutputStream(target).use { output ->
+                                        var count = zip.read(buffer)
+                                        while (count > 0) {
+                                            copied += count
+                                            totalBytes += count
+                                            if (totalBytes > 100L * 1024L * 1024L) throw IllegalStateException("O pacote ultrapassa o limite de 100 MB extraídos.")
+                                            output.write(buffer, 0, count)
+                                            count = zip.read(buffer)
+                                        }
+                                    }
+                                    if (copied > 0L) imported++ else target.delete()
+                                }
+                            }
+                            zip.closeEntry()
+                            entry = zip.nextEntry
+                        }
+                    }
+                } ?: throw IllegalStateException("Não foi possível ler o ZIP selecionado.")
+                if (imported == 0) throw IllegalStateException("Nenhum PDF foi encontrado dentro do ZIP.")
+                refreshDocuments()
+                error = "${imported} PDF(s) importado(s) do pacote ZIP."
+            } catch (e: Exception) {
+                error = "Falha ao importar ZIP: " + (e.localizedMessage ?: "arquivo inválido")
+                refreshDocuments()
             }
         }
     }
@@ -111,14 +160,19 @@ fun PdfLibraryScreen() {
         if (opened == null) {
             Text("BIBLIOTECA TÉCNICA", color = PdfAccent, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
             Text("Manuais e documentos", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
-            Text("Importe os PDFs uma vez. Eles ficam salvos no aparelho e podem ser consultados sem internet.", color = PdfMuted, fontSize = 12.sp, lineHeight = 18.sp)
+            Text("Importe o pacote XR250.ZIP inteiro ou PDFs individuais. Os capítulos ficam salvos no aparelho e podem ser consultados sem internet, com diagramas e imagens originais.", color = PdfMuted, fontSize = 12.sp, lineHeight = 18.sp)
             Spacer(Modifier.height(14.dp))
-            Button(onClick = { picker.launch(arrayOf("application/pdf")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PdfAccent, contentColor = Color.Black)) {
+            Button(onClick = { zipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PdfAccent, contentColor = Color.Black)) {
                 Icon(Icons.Default.FolderOpen, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("IMPORTAR PDF DO DISPOSITIVO", fontWeight = FontWeight.Bold)
+                Text("IMPORTAR PACOTE XR250.ZIP", fontWeight = FontWeight.Bold)
             }
-            error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
+            OutlinedButton(onClick = { picker.launch(arrayOf("application/pdf")) }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Description, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Importar PDF individual")
+            }
+            error?.let { Text(it, color = if (it.contains("importado(s)")) PdfAccent else Color(0xFFFF8A80), fontSize = 12.sp) }
             Spacer(Modifier.height(12.dp))
             Text(documents.size.toString() + " documento(s) armazenado(s)", color = PdfAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             if (documents.isEmpty()) {
